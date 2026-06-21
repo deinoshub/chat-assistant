@@ -107,6 +107,37 @@ services:
         condition: service_healthy
 
   # ---------------------------------------------------------------------------
+  # chat-api (Chunk 3+)
+  # ---------------------------------------------------------------------------
+  chat-api:
+    build:
+      context: .
+      dockerfile: services/chat-api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      CHAT_API_PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-chat_assistant}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-chat_assistant}?sslmode=disable
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN is required}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      RETRIEVAL_SERVICE_URL: http://retrieval-service:3001
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    # Internal-only — only Caddy should hit it externally in production.
+    # The '3000:3000' binding above is for local dev convenience.
+
+  # ---------------------------------------------------------------------------
   # Prometheus (placeholder — services expose /metrics in Chunk 10)
   # ---------------------------------------------------------------------------
   prometheus:
