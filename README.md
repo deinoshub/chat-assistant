@@ -93,7 +93,7 @@ pnpm dev
 | ----- | ------ | -------------------------------------------------------------- |
 | 0     | ✅     | Repo bootstrap, spec doc, ADRs                                 |
 | 1     | ✅     | Docker Compose + Postgres/pgvector + Redis + NATS + Caddy + migrations + RLS |
-| 2     | ⏳     | Shared `contracts` package                                     |
+| 2     | ✅     | Shared `contracts` package                                     |
 | 3     | ⏳     | `chat-api` skeleton + auth guard + tenant resolution           |
 | 4     | ⏳     | LLM module (Vercel AI SDK + multi-provider)                    |
 | 5     | ⏳     | `retrieval-service` (hybrid search)                            |

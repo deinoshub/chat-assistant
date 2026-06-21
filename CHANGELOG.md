@@ -29,3 +29,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Notes
 
 - Sandbox environment has no Docker — `docker compose up` must be run on the target VPS. SQL and compose configs validated offline via `pg-query-emscripten` and a YAML parser.
+
+### Added (Chunk 2)
+
+- `packages/contracts/` — `@chat-assistant/contracts` shared package
+  - `src/common/` — branded ID types (`TenantId`, `ConversationId`, etc.),
+    `ErrorCode` enum + `ErrorResponse` schema, `MessageRole` + `Citation`,
+    `DocumentStatus` + `SourceType` + `KbDocument`/`KbChunk`, tenant types
+  - `src/api/` — HTTP DTOs: `ChatRequest`/`ChatResponse`/SSE events,
+    `Conversation`, `RetrieveRequest`/`RetrieveResponse`, KB upload DTOs,
+    tenant + API key DTOs
+  - `src/events/` — NATS event payloads: `IngestionJobEvent` discriminated
+    union (file/url/qa), result events, NATS subject constants
+  - All schemas built with Zod; TypeScript types inferred via `z.infer`
+- 3 test files (54 tests, 100% coverage): common, api, events
+- Jest config with `moduleNameMapper` to strip `.js` extensions from imports
+  (compatible with NodeNext ESM convention)
+- Package builds to `dist/` with `.d.ts` declarations
