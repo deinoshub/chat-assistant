@@ -40,6 +40,10 @@ export const EnvSchema = z.object({
 
   // Observability (Chunk 10)
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+
+  // LLM retry policy (Chunk 4)
+  LLM_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+  LLM_RETRY_BASE_MS: z.coerce.number().int().min(50).max(10_000).default(500),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

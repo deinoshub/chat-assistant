@@ -30,6 +30,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Sandbox environment has no Docker — `docker compose up` must be run on the target VPS. SQL and compose configs validated offline via `pg-query-emscripten` and a YAML parser.
 
+### Added (Chunk 3)
+
+- `services/chat-api/` — first NestJS microservice
+  - NestJS 10 + nestjs-pino + terminus + pg
+  - `DatabaseService` — raw `pg.Pool` wrapper, ping healthcheck, transaction helper
+  - `ApiKeyGuard` — Bearer token auth via sha256(plaintext) lookup → bcrypt verify
+  - `TenantContextMiddleware` — AsyncLocalStorage scope per request
+  - `AllExceptionsFilter` — maps every error to standard `ErrorResponse` JSON envelope
+  - `RequestIdInterceptor` — propagates `X-Request-Id` header
+  - `AuthController` — POST /v1/tenants, POST/GET/DELETE /v1/tenants/me/keys
+  - `TenantsService` — bcrypt-hashed API key generation, lookup_key + hashed_key columns
+  - `HealthController` — /health (liveness) + /ready (DB reachable)
+  - `MetricsController` — /metrics (Prometheus scrape, Node defaults)
+  - `ZodPipe` — Zod-driven validation pipe for `@Body()`
+  - `scripts/seed.ts` — seed dev tenant + API key, prints plaintext once
+  - `Dockerfile` — multi-stage build (deps → builder → runner), non-root user, tini PID 1
+  - `test/auth.e2e-spec.ts` — 11 e2e tests covering happy + sad paths
+- `migrations/0003_api_key_lookup.up.sql` — adds `lookup_key` column for O(1) key lookup
+- `docker-compose.yml` — added `chat-api` service
+- `Caddyfile` — rewrote to proxy all routes to `chat-api:3000`
+
+### Verified
+
+- `pnpm --filter @chat-assistant/chat-api build` succeeds
+- `pnpm --filter @chat-assistant/chat-api typecheck` succeeds
+- `pnpm --filter @chat-assistant/contracts test` — 54/54 pass
+- Workspace link: `services/chat-api/node_modules/@chat-assistant/contracts` → `packages/contracts/dist/`
+- E2E tests require Postgres (Testcontainers in Chunk 11)
+
+### Notes
+
+- Used raw `pg` (not Drizzle) for chunk 3 — simpler, fewer deps, can refactor later if query complexity grows.
+- `@Public()` decorator bypasses ApiKeyGuard; applied to `/health`, `/ready`, `/metrics`, `POST /v1/tenants`.
+- bcrypt cost 12 in production; tests use cost 4 for speed.
+- Decoy bcrypt compare on unknown-key path mitigates trivial timing leak.
+
 ### Added (Chunk 2)
 
 - `packages/contracts/` — `@chat-assistant/contracts` shared package
