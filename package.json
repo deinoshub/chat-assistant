@@ -1,0 +1,28 @@
+{
+  "name": "chat-assistant",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Multi-tenant SaaS chat assistant core — NestJS microservices + pgvector + multi-provider LLM",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.19.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "build": "pnpm -r --filter='./services/*' --filter='./packages/*' build",
+    "dev": "echo 'See services/* for individual dev commands'",
+    "test": "pnpm -r --filter='./services/*' --filter='./packages/*' test",
+    "lint": "pnpm -r --filter='./services/*' --filter='./packages/*' lint",
+    "typecheck": "pnpm -r --filter='./services/*' --filter='./packages/*' typecheck",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\"",
+    "docker:up": "docker compose up -d postgres redis nats",
+    "docker:down": "docker compose down",
+    "migrate": "docker compose run --rm migrator"
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3",
+    "typescript": "^5.5.4"
+  }
+}
