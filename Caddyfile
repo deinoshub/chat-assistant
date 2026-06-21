@@ -1,0 +1,50 @@
+# Caddyfile — chat-assistant core
+#
+# Until the chat-api and retrieval-service services exist (Chunks 3 and 5),
+# this file only configures the API gateway with a placeholder reverse proxy.
+# Real routing is added when those services come online.
+
+# ---------------------------------------------------------------------------
+# Default site: redirect to PUBLIC_DOMAIN or show a placeholder.
+# ---------------------------------------------------------------------------
+{
+    # Global options
+    email {$LETSENCRYPT_EMAIL:admin@example.com}
+    auto_https {$AUTO_HTTPS:prefer_wildcard}
+}
+
+# ---------------------------------------------------------------------------
+# Main public site
+# Replace {$PUBLIC_DOMAIN} with the actual hostname (or use a literal).
+# ---------------------------------------------------------------------------
+{$PUBLIC_DOMAIN:localhost} {
+    encode zstd gzip
+
+    # Reverse proxy to chat-api (Chunk 3+).
+    # If chat-api is not yet running, return 503 from a simple health endpoint.
+    @chat path /v1/chat* /v1/conversations*
+    reverse_proxy @chat chat-api:3000 {
+        # Stream SSE responses properly.
+        flush_interval -1
+        transport http {
+            # Long timeouts for streaming chat.
+            dial_timeout 5s
+            response_header_timeout 0
+        }
+    }
+
+    # Health & metrics endpoints (no auth — internal use).
+    reverse_proxy /health* /ready* /metrics* chat-api:3000
+
+    # Default: 404 until chat-api is in place.
+    handle /* {
+        respond "chat-assistant: chat-api not yet running. See Chunk 3+." 503
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Internal-only services (not exposed publicly).
+# Listed here for documentation; bind to 127.0.0.1 in production.
+# ---------------------------------------------------------------------------
+# retrieval-service:3001  -> internal only (chat-api calls it directly)
+# ingestion-worker       -> no HTTP (consumes NATS)

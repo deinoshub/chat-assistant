@@ -22,7 +22,9 @@
     "migrate": "docker compose run --rm migrator"
   },
   "devDependencies": {
+    "pg-query-emscripten": "^5.1.0",
     "prettier": "^3.3.3",
-    "typescript": "^5.5.4"
+    "typescript": "^5.5.4",
+    "yaml": "^2.9.0"
   }
 }

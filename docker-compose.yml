@@ -1,0 +1,132 @@
+# docker-compose.yml — chat-assistant core infrastructure.
+#
+# Phase 1 (this file): shared infra (postgres, redis, nats, caddy, migrator, prometheus).
+# Phase 2 (Chunk 3+): add services/chat-api, services/retrieval-service,
+# services/ingestion-worker when those services exist.
+#
+# All env values come from .env (root). Copy .env.example first.
+
+name: chat-assistant
+
+services:
+  # ---------------------------------------------------------------------------
+  # Postgres 16 + pgvector
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-chat_assistant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-chat_assistant}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./migrations/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-chat_assistant} -d ${POSTGRES_DB:-chat_assistant}',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Redis 7 (rate-limit + query-embed cache)
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # NATS JetStream 2.10
+  # ---------------------------------------------------------------------------
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ['-js', '-m', '8222']
+    ports:
+      - '4222:4222' # client traffic
+      - '8222:8222' # HTTP monitoring
+      - '6222:6222' # cluster routing (unused for single node)
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://localhost:8222/healthz']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Caddy 2 (HTTPS termination, request routing, edge rate-limit)
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # Migrator — golang-migrate one-shot. Run via `pnpm migrate`.
+  # ---------------------------------------------------------------------------
+  migrator:
+    image: migrate/migrate:v4.17.1
+    profiles: ['migration'] # only runs on demand
+    volumes:
+      - ./migrations:/migrations
+    command:
+      - '-path=/migrations'
+      - '-database=postgres://${POSTGRES_USER:-chat_assistant}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-chat_assistant}?sslmode=disable'
+      - 'up'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # Prometheus (placeholder — services expose /metrics in Chunk 10)
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    restart: unless-stopped
+    ports:
+      - '9090:9090'
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+
+volumes:
+  pg_data:
+  redis_data:
+  nats_data:
+  caddy_data:
+  caddy_config:
+  prom_data:
