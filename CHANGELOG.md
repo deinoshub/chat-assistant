@@ -30,6 +30,78 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Sandbox environment has no Docker — `docker compose up` must be run on the target VPS. SQL and compose configs validated offline via `pg-query-emscripten` and a YAML parser.
 
+### Added (Chunk 5)
+
+- `services/retrieval-service/` — second NestJS microservice
+  - NestJS 10 + nestjs-pino + terminus + pg + redis
+  - `DatabaseService` + `RedisService` wrappers
+  - `InternalTokenGuard` — global service-to-service auth via `INTERNAL_TOKEN`, timing-safe compare
+  - `EmbeddingsService` — OpenAI embedding with Redis cache (key = `embed:{tenantId}:{model}:sha256(query)`)
+  - `RetrievalService` — hybrid search pipeline:
+    - Vector search: pgvector HNSW cosine similarity top 50
+    - BM25 search: Postgres `tsvector` + `ts_rank_cd` top 50
+    - RRF fusion (k=60)
+    - Keyword-overlap rerank as lightweight cross-encoder replacement
+  - `POST /v1/retrieve` — internal endpoint, returns chunks + `timings_ms`
+  - `Dockerfile` + `.dockerignore`
+  - `test/unit/retrieval/hybrid-search.test.ts` — 13 tests for RRF + rerank + distance mapping
+  - `test/integration/retrieval/retrieve.live.test.ts` — live test (auto-skip without DB/Redis/OpenAI)
+- `docker-compose.yml` — added `retrieval-service` (8 services total)
+
+### Verified
+
+- `pnpm typecheck`: success
+- `pnpm build`: success
+- `pnpm test`: 13/13 pass
+- `docker-compose.yml` validation: 8 services, no port conflicts
+
+### Notes
+
+- `retrieval-service` does NOT expose a public port — only `expose: ["3001"]` for internal Docker network.
+- chat-api already has `RETRIEVAL_SERVICE_URL=http://retrieval-service:3001` configured (Chunk 3) but does not call it until Chunk 6.
+
+### Added (Chunk 4)
+
+- `services/chat-api/src/llm/` — LLM module
+  - `llm.types.ts`: ChatMessage, StreamChatParams, StreamChatEvent,
+    TokenUsage, FinishReason (Zod-validated)
+  - `llm.errors.ts`: LlmUpstreamError, LlmMissingApiKeyError,
+    isRetryableError() — categorizes transient vs permanent errors
+  - `retry.ts`: withRetry() — exponential backoff with full jitter,
+    abort signal support, onRetry callback for logging
+  - `providers/llm-provider.interface.ts`: abstract LlmProvider + ProviderStreamResult
+  - `providers/openai.provider.ts`: wraps @ai-sdk/openai
+  - `providers/anthropic.provider.ts`: wraps @ai-sdk/anthropic, maps end_turn → stop
+  - `providers/google.provider.ts`: wraps @ai-sdk/google, maps MAX_TOKENS/STOP/etc.
+  - `providers/provider.factory.ts`: LlmProviderFactory — cache by (name, apiKey),
+    fail-fast on missing key
+  - `token-counter.ts`: estimateTokens() + estimateMessagesTokens() via gpt-tokenizer
+    + CONTEXT_WINDOWS map (GPT-4o, Claude, Gemini families)
+  - `llm.service.ts`: public API, resolves provider from tenant context,
+    3-attempt retry, logs start/retry/done/exhausted
+  - `llm.module.ts`: registers factory + service, fail-fast on missing API key at boot
+- ADR 0011: token counting strategy (provider-reported primary, gpt-tokenizer secondary)
+- New dependencies: `ai`, `@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `gpt-tokenizer`
+- New env vars: `LLM_MAX_ATTEMPTS` (default 3), `LLM_RETRY_BASE_MS` (default 500)
+- 29 unit tests across 3 files (retry, token-counter, llm.service)
+- 2 live integration tests (auto-skip without OPENAI_API_KEY)
+
+### Verified
+
+- `pnpm typecheck`: success
+- `pnpm build`: success
+- `pnpm test:unit`: 29/29 pass
+- `pnpm test:integration`: skipped (no API key in sandbox)
+- LLM module wired into AppModule for fail-fast at boot
+
+### Notes
+
+- Used `as Parameters<typeof streamText>[0]['messages']` cast in providers because
+  Vercel AI SDK's CoreMessage is a discriminated union that doesn't structurally
+  match our `role: 'user'|'assistant'|'system'|'tool'` schema without narrowing.
+- Retry only wraps the START of the stream — once tokens flow, we don't retry
+  (partial responses are not idempotent for most providers).
+
 ### Added (Chunk 3)
 
 - `services/chat-api/` — first NestJS microservice
