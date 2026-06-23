@@ -214,6 +214,31 @@ services:
         condition: service_healthy
 
   # ---------------------------------------------------------------------------
+  # admin-ui (React + Vite SPA)
+  # Operator-facing UI for managing API keys, conversations, KB, chat, health.
+  # Base URLs baked in at build time as VITE_* env (defaults match compose hostnames).
+  # ---------------------------------------------------------------------------
+  admin-ui:
+    build:
+      context: .
+      dockerfile: apps/admin-ui/Dockerfile
+      args:
+        VITE_CHAT_API_BASE_URL: ${VITE_CHAT_API_BASE_URL:-http://localhost:3000}
+        VITE_RETRIEVAL_BASE_URL: ${VITE_RETRIEVAL_BASE_URL:-http://localhost:3001}
+        VITE_INGESTION_BASE_URL: ${VITE_INGESTION_BASE_URL:-http://localhost:3002}
+    image: chat-assistant/admin-ui:latest
+    restart: unless-stopped
+    ports:
+      - '${ADMIN_UI_PORT:-8080}:80'
+    depends_on:
+      chat-api:
+        condition: service_started
+      retrieval-service:
+        condition: service_started
+      ingestion-worker:
+        condition: service_started
+
+  # ---------------------------------------------------------------------------
   # Prometheus (placeholder — services expose /metrics in Chunk 10)
   # ---------------------------------------------------------------------------
   prometheus:

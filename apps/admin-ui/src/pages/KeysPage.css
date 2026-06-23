@@ -1,0 +1,88 @@
+.keys-page {
+  padding: 16px;
+}
+
+.keys-page h1 {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.keys-page h2 {
+  margin-top: 0;
+}
+
+.keys-page .form-group {
+  margin-bottom: 12px;
+}
+
+.keys-page .form-group label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+.keys-page .form-group input[type='text'],
+.keys-page .form-group input[type='password'] {
+  width: 100%;
+  max-width: 480px;
+  padding: 6px 8px;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.keys-page .checkbox-group label {
+  display: block;
+  margin-top: 4px;
+  font-weight: normal;
+}
+
+.keys-page table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+
+.keys-page th,
+.keys-page td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid #ccc;
+}
+
+.keys-page tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.keys-page .panel {
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid #ccc;
+  background: #f6f6f6;
+}
+
+.keys-page .alert {
+  color: crimson;
+}
+
+.keys-page .status {
+  color: green;
+}
+
+.keys-page .key-code {
+  padding: 8px;
+  background: #eee;
+  border-radius: 4px;
+  word-break: break-all;
+  flex: 1;
+}
+
+.keys-page .flex-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.keys-page button {
+  cursor: pointer;
+}

@@ -1,0 +1,144 @@
+.health-page {
+  padding: 16px;
+}
+
+.health-page h1 {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.health-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.health-header button {
+  padding: 6px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .health-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.health-card {
+  padding: 16px;
+  border: 1px solid #ccc;
+  background: #f9f9f9;
+  border-radius: 4px;
+}
+
+.health-card h2 {
+  margin-top: 0;
+  margin-bottom: 16px;
+  font-size: 18px;
+}
+
+.health-endpoint {
+  margin-bottom: 16px;
+}
+
+.health-endpoint-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.health-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.health-badge--green {
+  background: #d4edda;
+  color: #155724;
+}
+
+.health-badge--yellow {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.health-badge--red {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.health-dot--green {
+  background: #28a745;
+}
+
+.health-dot--yellow {
+  background: #ffc107;
+}
+
+.health-dot--red {
+  background: #dc3545;
+}
+
+.health-message {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #721c24;
+}
+
+.health-latency {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #666;
+}
+
+.health-cta {
+  padding: 16px;
+  border: 1px solid #ccc;
+  background: #f9f9f9;
+  border-radius: 4px;
+  max-width: 480px;
+}
+
+.health-cta p {
+  margin: 0 0 12px;
+}
+
+.health-cta-button {
+  display: inline-block;
+  padding: 6px 12px;
+  font-size: 14px;
+  text-decoration: none;
+  color: #fff;
+  background: #0066cc;
+  border-radius: 4px;
+}
+
+.health-cta-button:hover {
+  background: #004499;
+}

@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.gitignore
+.vite
+*.log
+.env*
+!.env.example
+test
+tests
+coverage
+.eslintcache
+*.tsbuildinfo
