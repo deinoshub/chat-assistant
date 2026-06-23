@@ -5,6 +5,11 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
 import { AllExceptionsFilter } from './common/filter/all-exceptions.filter.js';
 import { RequestIdInterceptor } from './common/interceptors/request-id.interceptor.js';
+import { HttpMetricsInterceptor } from './observability/metrics.interceptor.js';
+import { MetricsService } from './observability/metrics.service.js';
+import { startTracing } from './observability/tracing.js';
+
+startTracing();
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -12,8 +17,13 @@ async function bootstrap(): Promise<void> {
   const logger = app.get(Logger);
   app.useLogger(logger);
 
+  const metrics = app.get(MetricsService);
+
   app.useGlobalFilters(new AllExceptionsFilter(logger));
-  app.useGlobalInterceptors(new RequestIdInterceptor());
+  app.useGlobalInterceptors(
+    new RequestIdInterceptor(),
+    new HttpMetricsInterceptor(metrics, logger),
+  );
 
   const config = app.get(ConfigService);
   const port = config.get<number>('RETRIEVAL_SERVICE_PORT', 3001);

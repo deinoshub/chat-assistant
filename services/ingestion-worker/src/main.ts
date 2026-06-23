@@ -5,6 +5,9 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
 import { AllExceptionsFilter } from './common/filter/all-exceptions.filter.js';
 import { RequestIdInterceptor } from './common/interceptors/request-id.interceptor.js';
+import { startTracing } from './observability/tracing.js';
+
+startTracing();
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });

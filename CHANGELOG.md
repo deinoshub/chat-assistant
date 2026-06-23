@@ -30,6 +30,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Sandbox environment has no Docker — `docker compose up` must be run on the target VPS. SQL and compose configs validated offline via `pg-query-emscripten` and a YAML parser.
 
+### Added (Chunk 10 — Observability)
+
+Added Prometheus metrics + OpenTelemetry tracing across all three services.
+
+**chat-api** — `src/observability/`:
+  - `tracing.ts` — NodeSDK init with HttpInstrumentation, PgInstrumentation, IORedisInstrumentation; OTLP/HTTP exporter when `OTEL_EXPORTER_OTLP_ENDPOINT` is set
+  - `metrics.service.ts` — custom metrics:
+    - `chat_api_http_requests_total{method,route,status}` (Counter)
+    - `chat_api_http_request_duration_seconds{...}` (Histogram, RED method)
+    - `chat_api_http_in_flight_requests{...}` (Gauge)
+    - `chat_api_chat_messages_total{tenant_plan,stream}`
+    - `chat_api_chat_tokens_total{tenant_plan,kind}`
+    - `chat_api_llm_call_duration_seconds{provider,model,outcome}`
+    - `chat_api_llm_call_errors_total{provider,model,reason}`
+    - `chat_api_retrieval_call_duration_seconds{outcome}`
+    - `chat_api_nats_publish_total{subject,outcome}`
+    - `chat_api_kb_ingest_total{kind,outcome}`
+  - `metrics.interceptor.ts` — records HTTP request duration + total + in-flight
+  - `metrics.controller.ts` — `/metrics` Prometheus scrape endpoint
+- Wired metrics into:
+  - `RetrievalClientService` — call duration histogram
+  - `ChatService` — chat message counter + token counter
+  - `NatsPublisherService` — publish counter
+  - `KbService` — ingest counter
+- Health checks: Postgres + Redis already in /ready; NATS health implicit via publishing
+
+**retrieval-service** — `src/observability/`:
+  - Same tracing + metrics pattern
+  - Custom metrics: `retrieval_http_requests_total`, `retrieval_embedding_cache_total`, `retrieval_query_duration_seconds{kind}`, `retrieval_kb_results_returned`
+
+**ingestion-worker** — `src/observability/`:
+  - Tracing + metrics (no HTTP interceptor — it's a worker)
+  - Custom metrics: `ingestion_documents_processed_total{kind,outcome}`, `ingestion_document_duration_seconds`, `ingestion_chunks_written_total`, `ingestion_embeddings_cached_total`, `ingestion_in_flight_documents`, `ingestion_nats_messages_total`
+
+**docker-compose.yml** — added `OTEL_EXPORTER_OTLP_ENDPOINT` and per-service `OTEL_SERVICE_NAME` env vars.
+
+**Verified**:
+  - chat-api typecheck + build + 48 unit tests pass (+2 metrics tests)
+  - retrieval-service 13/13, ingestion-worker 18/18, contracts 54/54 still pass
+  - docker-compose: 9 services validated
+
+**Notes**:
+  - All metrics use route templates (e.g., `/v1/conversations/:id`) to keep cardinality bounded.
+  - OpenTelemetry auto-instrumentation patches HTTP, pg, and ioredis modules at startup; spans are emitted only if `OTEL_EXPORTER_OTLP_ENDPOINT` is set (otherwise the SDK logs a warning on init).
+  - Health/metrics endpoints are excluded from tracing to avoid noise.
+
 ### Added (Chunk 7)
 
 - `services/ingestion-worker/` — third NestJS microservice

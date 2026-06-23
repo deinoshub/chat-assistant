@@ -6,21 +6,31 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
 import { AllExceptionsFilter } from './common/filter/all-exceptions.filter.js';
 import { RequestIdInterceptor } from './common/interceptors/request-id.interceptor.js';
+import { HttpMetricsInterceptor } from './observability/metrics.interceptor.js';
+import { MetricsService } from './observability/metrics.service.js';
+import { startTracing } from './observability/tracing.js';
+
+// Start OpenTelemetry before NestFactory so auto-instrumentations can patch modules.
+startTracing();
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
   });
 
-  // Logger (Pino) — registered globally, used by `app.useLogger`.
   const logger = app.get(Logger);
   app.useLogger(logger);
+
+  const metrics = app.get(MetricsService);
 
   // Global filter (must be registered first so it catches everything).
   app.useGlobalFilters(new AllExceptionsFilter(logger));
 
-  // Generate / propagate X-Request-Id on every request.
-  app.useGlobalInterceptors(new RequestIdInterceptor());
+  // Generate / propagate X-Request-Id on every request, and record HTTP metrics.
+  app.useGlobalInterceptors(
+    new RequestIdInterceptor(),
+    new HttpMetricsInterceptor(metrics, logger),
+  );
 
   // Body validation (defense-in-depth alongside ZodPipe).
   app.useGlobalPipes(
@@ -33,7 +43,7 @@ async function bootstrap(): Promise<void> {
 
   // CORS — narrow allowlist in production via env (chunk 13 runbook).
   app.enableCors({
-    origin: true, // TODO: replace with per-tenant allowed_origins in Chunk 13
+    origin: true,
     credentials: true,
   });
 

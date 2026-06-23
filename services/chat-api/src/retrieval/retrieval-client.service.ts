@@ -5,6 +5,7 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import type { RetrieveRequest, RetrieveResponse } from '@chat-assistant/contracts';
 import { sleepWithJitter } from '../llm/retry.js';
+import { MetricsService } from '../observability/metrics.service.js';
 
 /**
  * HTTP client for the internal retrieval-service.
@@ -22,6 +23,7 @@ export class RetrievalClientService {
   constructor(
     private readonly http: HttpService,
     private readonly config: ConfigService,
+    private readonly metrics: MetricsService,
     @Inject(Logger) private readonly logger: Logger,
   ) {
     this.baseUrl = config.getOrThrow<string>('RETRIEVAL_SERVICE_URL');
@@ -31,42 +33,51 @@ export class RetrievalClientService {
   }
 
   async retrieve(request: RetrieveRequest): Promise<RetrieveResponse> {
-    let lastError: Error | undefined;
+    const start = performance.now();
+    let outcome = 'success';
 
-    for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
-      try {
-        const response = await firstValueFrom(
-          this.http.post<RetrieveResponse>(`${this.baseUrl}/v1/retrieve`, request, {
-            headers: {
-              Authorization: `Bearer ${this.internalToken}`,
-              'Content-Type': 'application/json',
-            },
-            timeout: 15_000,
-            validateStatus: (s) => s < 500,
-          }),
-        );
+    try {
+      let lastError: Error | undefined;
 
-        if (response.status >= 400) {
-          throw new Error(
-            `retrieval-service returned ${response.status}: ${JSON.stringify(response.data)}`,
+      for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
+        try {
+          const response = await firstValueFrom(
+            this.http.post<RetrieveResponse>(`${this.baseUrl}/v1/retrieve`, request, {
+              headers: {
+                Authorization: `Bearer ${this.internalToken}`,
+                'Content-Type': 'application/json',
+              },
+              timeout: 15_000,
+              validateStatus: (s) => s < 500,
+            }),
           );
-        }
 
-        return response.data;
-      } catch (err) {
-        lastError = err as Error;
-        this.logger.warn(
-          { attempt, error: lastError.message, tenantId: request.tenant_id },
-          'retrieval.attempt.failed',
-        );
+          if (response.status >= 400) {
+            throw new Error(
+              `retrieval-service returned ${response.status}: ${JSON.stringify(response.data)}`,
+            );
+          }
 
-        const isLast = attempt === this.maxAttempts;
-        if (!isLast) {
-          await sleepWithJitter(this.baseMs * 2 ** attempt);
+          return response.data;
+        } catch (err) {
+          lastError = err as Error;
+          this.logger.warn(
+            { attempt, error: lastError.message, tenantId: request.tenant_id },
+            'retrieval.attempt.failed',
+          );
+
+          const isLast = attempt === this.maxAttempts;
+          if (!isLast) {
+            await sleepWithJitter(this.baseMs * 2 ** attempt);
+          }
         }
       }
-    }
 
-    throw lastError ?? new Error('retrieval-service unreachable');
+      outcome = 'error';
+      throw lastError ?? new Error('retrieval-service unreachable');
+    } finally {
+      const duration = (performance.now() - start) / 1000;
+      this.metrics.retrievalCallDuration.observe({ outcome }, duration);
+    }
   }
 }

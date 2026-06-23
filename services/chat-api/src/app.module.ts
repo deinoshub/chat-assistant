@@ -6,7 +6,7 @@ import { RedisModule } from './redis/redis.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { HealthModule } from './common/health/health.module.js';
-import { MetricsModule } from './common/metrics/metrics.module.js';
+import { ObservabilityModule } from './observability/observability.module.js';
 import { LlmModule } from './llm/llm.module.js';
 import { RetrievalClientModule } from './retrieval/retrieval-client.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
@@ -41,7 +41,7 @@ import { KbModule } from './kb/kb.module.js';
     ChatModule,
     KbModule,
     HealthModule,
-    MetricsModule,
+    ObservabilityModule,
   ],
 })
 export class AppModule {}

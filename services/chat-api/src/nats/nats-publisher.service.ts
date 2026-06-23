@@ -2,6 +2,7 @@ import { Inject, Injectable, OnApplicationBootstrap, OnModuleDestroy } from '@ne
 import { ConfigService } from '@nestjs/config';
 import { Logger } from 'nestjs-pino';
 import { connect, JSONCodec, type NatsConnection, type JetStreamClient } from 'nats';
+import { MetricsService } from '../observability/metrics.service.js';
 
 const jsonCodec = JSONCodec();
 
@@ -20,6 +21,7 @@ export class NatsPublisherService implements OnApplicationBootstrap, OnModuleDes
 
   constructor(
     private readonly config: ConfigService,
+    private readonly metrics: MetricsService,
     @Inject(Logger) private readonly logger: Logger,
   ) {
     this.url = config.getOrThrow<string>('NATS_URL');
@@ -46,9 +48,19 @@ export class NatsPublisherService implements OnApplicationBootstrap, OnModuleDes
 
   async publish<T>(subject: string, payload: T): Promise<void> {
     if (!this.js) {
+      this.metrics.natsPublishTotal.inc({ subject, outcome: 'unreachable' });
       throw new Error('NATS not connected');
     }
-    await this.js.publish(subject, jsonCodec.encode(payload as unknown as Record<string, unknown>));
+    try {
+      await this.js.publish(
+        subject,
+        jsonCodec.encode(payload as unknown as Record<string, unknown>),
+      );
+      this.metrics.natsPublishTotal.inc({ subject, outcome: 'success' });
+    } catch (err) {
+      this.metrics.natsPublishTotal.inc({ subject, outcome: 'error' });
+      throw err;
+    }
   }
 
   isConnected(): boolean {

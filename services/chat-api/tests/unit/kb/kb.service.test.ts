@@ -71,6 +71,11 @@ class MockNatsPublisher {
   }
 }
 
+class MockMetrics {
+  kbIngestTotal = { inc: () => undefined };
+  counters = { kbIngest: 0 };
+}
+
 class MockConfig {
   private readonly map = new Map<string, string>([['UPLOADS_DIR', '']]);
 
@@ -92,6 +97,7 @@ function buildService(uploadsDir: string): {
 } {
   const repo = new MockKbRepository();
   const nats = new MockNatsPublisher();
+  const metrics = new MockMetrics();
   const config = new MockConfig();
   (config as unknown as { map: Map<string, string> }).map.set('UPLOADS_DIR', uploadsDir);
 
@@ -109,6 +115,7 @@ function buildService(uploadsDir: string): {
     repo as unknown as import('../../../src/kb/kb.repository.js').KbRepository,
     nats as unknown as import('../../../src/nats/nats-publisher.service.js').NatsPublisherService,
     config as unknown as import('@nestjs/config').ConfigService,
+    metrics as unknown as import('../../../src/observability/metrics.service.js').MetricsService,
     logger,
   );
 

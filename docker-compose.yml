@@ -131,6 +131,7 @@ services:
       RATE_LIMIT_PRO_PER_MIN: ${RATE_LIMIT_PRO_PER_MIN:-600}
       RATE_LIMIT_ENTERPRISE_PER_MIN: ${RATE_LIMIT_ENTERPRISE_PER_MIN:-10000}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME_CHAT_API:-chat-api}
     ports:
       - '3000:3000'
     volumes:
@@ -164,6 +165,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
       EMBEDDING_DIM: ${EMBEDDING_DIM:-1536}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME_RETRIEVAL:-retrieval-service}
     expose:
       - '3001' # only available to other services in the compose network
     depends_on:
@@ -196,6 +199,8 @@ services:
       CHUNK_SIZE_CHARS: ${CHUNK_SIZE_CHARS:-1500}
       CHUNK_OVERLAP_CHARS: ${CHUNK_OVERLAP_CHARS:-200}
       UPLOADS_DIR: /uploads
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME_INGESTION:-ingestion-worker}
     expose:
       - '3002'
     volumes:

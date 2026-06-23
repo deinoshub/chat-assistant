@@ -17,6 +17,7 @@ import { buildPrompt } from './prompt-builder.js';
 import { DomainError } from '../common/filter/all-exceptions.filter.js';
 import { estimateTokens, estimateMessagesTokens } from '../llm/token-counter.js';
 import type { FinishReason } from '../llm/llm.types.js';
+import { MetricsService } from '../observability/metrics.service.js';
 
 export interface StreamHandle {
   conversationId: string;
@@ -39,6 +40,7 @@ export class ChatService {
     private readonly llm: LlmService,
     private readonly retrieval: RetrievalClientService,
     private readonly repo: ConversationsRepository,
+    private readonly metrics: MetricsService,
     @Inject(Logger) private readonly logger: Logger,
   ) {}
 
@@ -56,12 +58,16 @@ export class ChatService {
       maxTokens: tenant.settings?.max_tokens,
     });
 
+    this.recordChatStart(tenant, request);
+
     const contentParts: string[] = [];
     for await (const event of streamResult.events) {
       if (event.type === 'token') contentParts.push(event.delta);
     }
     const content = contentParts.join('');
     const final = await streamResult.final;
+
+    this.recordTokens(tenant, final.usage);
 
     const tokenCount = this.estimateTokenCount(prompt, content, final.usage);
     const citations = this.mapCitations(prompt.contextCitations);
@@ -87,13 +93,6 @@ export class ChatService {
 
   /**
    * Streaming chat response.
-   *
-   * The controller is responsible for:
-   *   1. Emitting a `start` SSE event.
-   *   2. Piping `events` as `token` SSE events.
-   *   3. Awaiting `final` for content + usage.
-   *   4. Calling `persist(content, tokenCount)`.
-   *   5. Emitting a `done` SSE event.
    */
   async createStream(tenant: Tenant, request: ChatRequest): Promise<StreamHandle> {
     const { conversation, prompt } = await this.prepareTurn(tenant, request);
@@ -106,6 +105,8 @@ export class ChatService {
       maxTokens: tenant.settings?.max_tokens,
     });
 
+    this.recordChatStart(tenant, request);
+
     const contentParts: string[] = [];
     const events = (async function* () {
       for await (const event of streamResult.events) {
@@ -116,11 +117,14 @@ export class ChatService {
       }
     })();
 
-    const final = streamResult.final.then((final) => ({
-      content: contentParts.join(''),
-      finishReason: final.finishReason,
-      usage: final.usage,
-    }));
+    const final = streamResult.final.then((final) => {
+      this.recordTokens(tenant, final.usage);
+      return {
+        content: contentParts.join(''),
+        finishReason: final.finishReason,
+        usage: final.usage,
+      };
+    });
 
     return {
       conversationId: conversation.id,
@@ -148,7 +152,6 @@ export class ChatService {
   ): Promise<{ conversation: Conversation; prompt: ReturnType<typeof buildPrompt> }> {
     const conversation = await this.getOrCreateConversation(tenant.id, request);
 
-    // Load history BEFORE inserting the current user message so it isn't duplicated.
     const result = await this.repo.getWithMessages(tenant.id, conversation.id, { limit: 20 });
     const messages = result?.messages ?? [];
 
@@ -260,6 +263,26 @@ export class ChatService {
       estimateTokens(prompt.system).tokens +
       estimateMessagesTokens(prompt.history) +
       estimateTokens(content).tokens
+    );
+  }
+
+  private recordChatStart(tenant: Tenant, request: ChatRequest): void {
+    const stream = request.stream === false ? 'false' : 'true';
+    this.metrics.chatMessagesTotal.inc({ tenant_plan: tenant.plan, stream });
+  }
+
+  private recordTokens(
+    tenant: Tenant,
+    usage: { promptTokens: number; completionTokens: number } | null,
+  ): void {
+    if (!usage) return;
+    this.metrics.chatTokensTotal.inc(
+      { tenant_plan: tenant.plan, kind: 'prompt' },
+      usage.promptTokens,
+    );
+    this.metrics.chatTokensTotal.inc(
+      { tenant_plan: tenant.plan, kind: 'completion' },
+      usage.completionTokens,
     );
   }
 }

@@ -23,6 +23,7 @@ import {
 import { DomainError } from '../common/filter/all-exceptions.filter.js';
 import { KbRepository } from './kb.repository.js';
 import { NatsPublisherService } from '../nats/nats-publisher.service.js';
+import { MetricsService } from '../observability/metrics.service.js';
 
 const UPLOAD_WAIT_MS = 2000; // short delay to ensure stream is visible on the shared volume
 
@@ -38,6 +39,7 @@ export class KbService {
     private readonly repo: KbRepository,
     private readonly nats: NatsPublisherService,
     private readonly config: ConfigService,
+    private readonly metrics: MetricsService,
     @Inject(Logger) private readonly logger: Logger,
   ) {
     this.uploadsDir = config.getOrThrow<string>('UPLOADS_DIR');
@@ -197,10 +199,13 @@ export class KbService {
 
   private async publishEvent(event: IngestionJobEvent): Promise<void> {
     const subject = this.subjectFor(event);
+    const kind = event.type;
     try {
       await this.nats.publish(subject, event);
+      this.metrics.kbIngestTotal.inc({ kind, outcome: 'success' });
       this.logger.debug({ subject, document_id: event.document_id }, 'kb.event.published');
     } catch (err) {
+      this.metrics.kbIngestTotal.inc({ kind, outcome: 'error' });
       this.logger.error(
         { err: (err as Error).message, subject, document_id: event.document_id },
         'kb.event.publish.failed',

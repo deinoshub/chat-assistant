@@ -7,7 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { EmbeddingsModule } from './embeddings/embeddings.module.js';
 import { RetrievalModule } from './retrieval/retrieval.module.js';
 import { HealthModule } from './common/health/health.module.js';
-import { MetricsModule } from './common/metrics/metrics.module.js';
+import { ObservabilityModule } from './observability/observability.module.js';
 
 /**
  * Root application module.
@@ -22,7 +22,7 @@ import { MetricsModule } from './common/metrics/metrics.module.js';
     EmbeddingsModule,
     RetrievalModule,
     HealthModule,
-    MetricsModule,
+    ObservabilityModule,
   ],
 })
 export class AppModule {}
