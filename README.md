@@ -104,7 +104,7 @@ pnpm dev
 | 10    | ✅     | Observability (Pino + Prometheus + OTel)                       |
 | 11    | ✅     | Testing foundation (unit / integration / load / eval)          |
 | 12    | ✅     | CI/CD (GitHub Actions)                                         |
-| 13    | ⏳     | Deployment runbook + backup                                    |
+| 13    | ✅     | Deployment runbook + backup                                    |
 
 ## Out of scope (future sub-projects)
 

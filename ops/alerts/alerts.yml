@@ -1,0 +1,219 @@
+# Prometheus alerting rules for chat-assistant.
+#
+# Load via Prometheus:
+#   rule_files:
+#     - /etc/prometheus/alerts.yml
+#
+# Each group is annotated with a short runbook reference. See
+# docs/runbooks/incidents.md for the corresponding remediation.
+
+groups:
+  # ---------------------------------------------------------------------------
+  # HTTP availability + latency
+  # ---------------------------------------------------------------------------
+  - name: chat-assistant.http
+    interval: 30s
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(chat_api_http_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(chat_api_http_requests_total[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          service: chat-api
+        annotations:
+          summary: 'chat-api 5xx rate > 5%'
+          description: '5xx rate is {{ $value | humanizePercentage }} over the last 5 minutes.'
+          runbook: 'docs/runbooks/incidents.md#high-error-rate'
+
+      - alert: HighP99Latency
+        expr: |
+          histogram_quantile(0.99, sum by (le, route) (rate(chat_api_http_request_duration_seconds_bucket[5m]))) > 5
+        for: 10m
+        labels:
+          severity: warning
+          service: chat-api
+        annotations:
+          summary: 'chat-api p99 latency > 5s on {{ $labels.route }}'
+          description: 'p99 = {{ $value }}s'
+
+      - alert: ChatLatencySLOBreach
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(chat_api_http_request_duration_seconds_bucket{route="/v1/chat"}[10m]))) > 3
+        for: 15m
+        labels:
+          severity: warning
+          service: chat-api
+        annotations:
+          summary: 'Chat endpoint p95 > 3s (SLO breach)'
+          description: 'Streaming first-token latency for /v1/chat is too high.'
+
+  # ---------------------------------------------------------------------------
+  # LLM provider health
+  # ---------------------------------------------------------------------------
+  - name: chat-assistant.llm
+    interval: 30s
+    rules:
+      - alert: LLMErrorRateSpike
+        expr: |
+          sum(rate(chat_api_llm_call_errors_total[5m]))
+          /
+          sum(rate(chat_api_llm_call_duration_seconds_count[5m]))
+          > 0.10
+        for: 5m
+        labels:
+          severity: critical
+          service: chat-api
+        annotations:
+          summary: 'LLM error rate > 10% on {{ $labels.provider }}'
+          description: 'Provider={{ $labels.provider }} model={{ $labels.model }} reason={{ $labels.reason }}'
+
+      - alert: LLMUpstreamSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le, provider) (rate(chat_api_llm_call_duration_seconds_bucket[10m]))) > 30
+        for: 10m
+        labels:
+          severity: warning
+          service: chat-api
+        annotations:
+          summary: 'LLM provider p95 > 30s ({{ $labels.provider }})'
+
+  # ---------------------------------------------------------------------------
+  # Retrieval
+  # ---------------------------------------------------------------------------
+  - name: chat-assistant.retrieval
+    interval: 30s
+    rules:
+      - alert: RetrievalErrorRateHigh
+        expr: |
+          (
+            sum(rate(chat_api_retrieval_call_duration_seconds_count{outcome="error"}[5m]))
+            /
+            sum(rate(chat_api_retrieval_call_duration_seconds_count[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          service: chat-api
+        annotations:
+          summary: 'retrieval-service error rate > 5%'
+          runbook: 'docs/runbooks/incidents.md#retrieval-failures'
+
+      - alert: RetrievalSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(chat_api_retrieval_call_duration_seconds_bucket[10m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+          service: chat-api
+        annotations:
+          summary: 'retrieval-service p95 > 1s'
+
+  # ---------------------------------------------------------------------------
+  # NATS / ingestion pipeline
+  # ---------------------------------------------------------------------------
+  - name: chat-assistant.nats
+    interval: 30s
+    rules:
+      - alert: NATSPublishFailureRate
+        expr: |
+          (
+            sum(rate(chat_api_nats_publish_total{outcome="error"}[5m]))
+            /
+            sum(rate(chat_api_nats_publish_total[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          service: chat-api
+        annotations:
+          summary: 'NATS publish failure rate > 5%'
+
+      - alert: IngestionBacklogGrowing
+        expr: |
+          sum(rate(ingestion_documents_processed_total{outcome="success"}[5m]))
+          <
+          sum(rate(ingestion_nats_messages_total{subject="kb.ingest.file"}[5m])) * 0.9
+        for: 10m
+        labels:
+          severity: warning
+          service: ingestion-worker
+        annotations:
+          summary: 'Ingestion success rate < 90% of incoming NATS messages'
+          description: 'Possible worker slowdown or repeated failures.'
+
+      - alert: IngestionHighFailure
+        expr: |
+          (
+            sum(rate(ingestion_documents_processed_total{outcome="error"}[15m]))
+            /
+            sum(rate(ingestion_documents_processed_total[15m]))
+          ) > 0.20
+        for: 15m
+        labels:
+          severity: warning
+          service: ingestion-worker
+        annotations:
+          summary: 'Ingestion error rate > 20% over 15m'
+
+  # ---------------------------------------------------------------------------
+  # Rate limiting (signal that a customer is hitting their plan)
+  # ---------------------------------------------------------------------------
+  - name: chat-assistant.business
+    interval: 1m
+    rules:
+      - alert: RateLimitChurn
+        expr: |
+          sum by (tenant_id) (rate(redis_pipeline_incr_total{key=~"rl:.*"}[5m])) > 0
+          # NOTE: chat-api currently uses Redis directly; we approximate via the
+          # bucket key pattern. Replace with a chat_api-specific counter when added.
+        for: 30m
+        labels:
+          severity: info
+          service: chat-api
+        annotations:
+          summary: 'Tenant {{ $labels.tenant_id }} sustained rate-limit activity'
+
+  # ---------------------------------------------------------------------------
+  # Host / infra
+  # ---------------------------------------------------------------------------
+  - name: chat-assistant.host
+    interval: 1m
+    rules:
+      - alert: HighCPU
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'CPU > 85% on {{ $labels.instance }}'
+
+      - alert: HighMemory
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Memory usage > 90% on {{ $labels.instance }}'
+
+      - alert: DiskSpaceLow
+        expr: (1 - (node_filesystem_avail_bytes{fstype!="tmpfs"} / node_filesystem_size_bytes{fstype!="tmpfs"})) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Disk > 85% full on {{ $labels.instance }} mount={{ $labels.mountpoint }}'
+
+      - alert: PostgresConnectionsHigh
+        expr: pg_stat_activity_count > 200
+        for: 5m
+        labels:
+          severity: warning
+          service: postgres
+        annotations:
+          summary: 'Postgres has {{ $value }} active connections'
+          runbook: 'docs/runbooks/incidents.md#connection-pool-saturation'

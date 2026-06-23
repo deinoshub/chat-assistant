@@ -30,6 +30,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Sandbox environment has no Docker — `docker compose up` must be run on the target VPS. SQL and compose configs validated offline via `pg-query-emscripten` and a YAML parser.
 
+### Added (Chunk 13 — Deployment runbook + backup)
+
+- `docs/runbooks/deploy.md` — single-VPS deployment guide:
+  - Prerequisites (4 GB RAM / 40 GB disk / public IPv4)
+  - First boot procedure (clone, .env, migrate, seed)
+  - Smoke tests (curl examples)
+  - Rolling update + rollback
+  - Common operational tasks (logs, query tailing, key rotation, stuck-ingestion reset)
+- `scripts/backup/backup-postgres.sh` — daily pg_dump:
+  - Custom format + gzip compression
+  - Optional S3 upload (configurable endpoint)
+  - Configurable retention (daily/weekly/monthly tiers)
+  - Cron-friendly (logs to /var/log)
+- `scripts/backup/restore-postgres.sh` — destructive restore:
+  - Drops + recreates database
+  - Optional `--from-s3` download
+  - Re-applies migrations after restore
+  - Interactive confirmation (skip with `SKIP_CONFIRM=1`)
+- `scripts/backup/README.md` — full backup/restore docs
+- `ops/alerts/alerts.yml` — Prometheus rules:
+  - HTTP: `HighErrorRate`, `HighP99Latency`, `ChatLatencySLOBreach`
+  - LLM: `LLMErrorRateSpike`, `LLMUpstreamSlow`
+  - Retrieval: `RetrievalErrorRateHigh`, `RetrievalSlow`
+  - NATS: `NATSPublishFailureRate`, `IngestionBacklogGrowing`, `IngestionHighFailure`
+  - Host: `HighCPU`, `HighMemory`, `DiskSpaceLow`, `PostgresConnectionsHigh`
+  - Business: `RateLimitChurn`
+  - All annotated with runbook references
+- `ops/prometheus.yml` — added `rule_files` + ingestion-worker scrape target
+- `docker-compose.yml` — mounted alerts.yml into Prometheus
+- `docs/runbooks/incidents.md` — on-call runbook with remediation steps for each alert + useful queries
+- `docs/runbooks/backup.md` — short backup overview (full docs in scripts/backup/README.md)
+- `docs/runbooks/observability.md` — metrics catalog, tracing, logging, health checks, dashboard recommendations
+
+### Verified
+
+- All packages still green (test-utils 3/3, contracts 54/54, chat-api 48/48, retrieval 13/13, ingestion 18/18 = 136 total)
+- YAML files parse cleanly via js-yaml
+- bash scripts pass `bash -n` syntax check
+- docker-compose: 9 services validated
+
+### Notes
+
+- Backup script uses `pg_dump --format=custom` for fast restore with `pg_restore --jobs=4`.
+- Restore is destructive by default; require `SKIP_CONFIRM=1` for automated/cron use.
+- Alert rules are tuned for ~50 RPS baseline; tune thresholds per-traffic.
+- Prometheus alert routing requires Alertmanager — wire it in your environment.
+
 ### Added (Chunk 12 — CI/CD)
 
 - `.github/workflows/ci.yml` — runs on every PR + push to main:

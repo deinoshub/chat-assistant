@@ -1,13 +1,19 @@
 # ops/prometheus.yml
 # Prometheus scrape configuration for chat-assistant.
-#
-# Services expose /metrics on their own HTTP ports. Targets below are
-# placeholders — actual services are added in Chunks 3 (chat-api), 5 (retrieval-service),
-# and 7 (ingestion-worker). Until then, Prometheus starts but has no targets.
 
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
+
+# Alert rules (Chunk 13).
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+# Alertmanager target.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
 
 scrape_configs:
   # ---------------------------------------------------------------------------
@@ -19,7 +25,21 @@ scrape_configs:
           - localhost:9090
 
   # ---------------------------------------------------------------------------
-  # chat-api (Chunk 3+)
+  # Node exporter (host metrics) — optional, drop in if installed.
+  # ---------------------------------------------------------------------------
+  # - job_name: node
+  #   static_configs:
+  #     - targets: ['node-exporter:9100']
+
+  # ---------------------------------------------------------------------------
+  # Postgres exporter (recommended)
+  # ---------------------------------------------------------------------------
+  # - job_name: postgres
+  #   static_configs:
+  #     - targets: ['postgres-exporter:9187']
+
+  # ---------------------------------------------------------------------------
+  # chat-api
   # ---------------------------------------------------------------------------
   - job_name: chat-api
     metrics_path: /metrics
@@ -31,7 +51,7 @@ scrape_configs:
           tier: edge
 
   # ---------------------------------------------------------------------------
-  # retrieval-service (Chunk 5+)
+  # retrieval-service
   # ---------------------------------------------------------------------------
   - job_name: retrieval-service
     metrics_path: /metrics
@@ -43,14 +63,13 @@ scrape_configs:
           tier: backend
 
   # ---------------------------------------------------------------------------
-  # ingestion-worker (Chunk 7+)
-  # Worker has no HTTP port — metrics will be exposed via a sidecar in Chunk 10.
-  # Placeholder kept for documentation.
+  # ingestion-worker
   # ---------------------------------------------------------------------------
-  # - job_name: ingestion-worker
-  #   static_configs:
-  #     - targets:
-  #         - ingestion-worker:9100
-  #       labels:
-  #         service: ingestion-worker
-  #         tier: worker
+  - job_name: ingestion-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - ingestion-worker:3002
+        labels:
+          service: ingestion-worker
+          tier: worker
