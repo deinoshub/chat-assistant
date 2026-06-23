@@ -94,6 +94,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `retrieval-service` does NOT expose a public port — only `expose: ["3001"]` for internal Docker network.
 - chat-api already has `RETRIEVAL_SERVICE_URL=http://retrieval-service:3001` configured (Chunk 3) but does not call it until Chunk 6.
 
+### Added (Chunk 8)
+
+- `chat-api` KB ingestion endpoints (file / URL / Q&A):
+  - `POST /v1/kb/files` — multipart upload (PDF, DOCX, TXT, MD, HTML; max 50 MB)
+  - `POST /v1/kb/urls` — JSON body with 1..50 URLs, one document per URL
+  - `POST /v1/kb/qa` — JSON body with title + 1..500 Q&A pairs, one document per pair
+  - `GET /v1/kb/documents` — list tenant documents (filter by status / source_type)
+  - `GET /v1/kb/documents/:id` — document detail + chunks
+  - `DELETE /v1/kb/documents/:id` — remove document + chunks (FK cascade)
+- `src/nats/nats-publisher.service.ts` — chat-api JetStream publisher (publishes `kb.ingest.file|url|qa` events)
+- `src/kb/` — KB repository + service + controller
+  - Files saved to `${UPLOADS_DIR}/{tenantId}/{documentId}/{safeFilename}`
+  - Shared `uploads_data` volume between chat-api (writer) and ingestion-worker (reader)
+- `docker-compose.yml` — mounted `uploads_data` volume on chat-api, added `NATS_URL` + `UPLOADS_DIR` env
+
+### Verified
+
+- `pnpm typecheck` (chat-api): success
+- `pnpm build` (chat-api): success
+- `pnpm test` (chat-api): 46/46 pass (+7 new kb tests)
+- `pnpm test` (ingestion-worker): 18/18 pass
+- `pnpm test` (retrieval-service): 13/13 pass
+- `pnpm test` (contracts): 54/54 pass
+- `docker-compose.yml` validation: 9 services, no port conflicts
+
+### Notes
+
+- End-to-end ingestion flow: client → chat-api writes file to shared volume + publishes NATS event → ingestion-worker consumes event → fetches file from shared volume → chunks + embeds → persists chunks → emits `kb.document.ready` on `KB_EVENTS` stream.
+- File uploads wait 2s before publishing the event so the worker can read the file from the volume (mount propagation).
+- KB endpoints are tenant-scoped via `requireTenantContext()`; documents inherit the calling tenant.
+
 ### Added (Chunk 6)
 
 - `chat-api` chat flow end-to-end:

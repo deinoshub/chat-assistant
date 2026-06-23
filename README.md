@@ -99,7 +99,7 @@ pnpm dev
 | 5     | ✅     | `retrieval-service` (hybrid search)                            |
 | 6     | ✅     | Chat flow end-to-end (SSE streaming)                           |
 | 7     | ✅     | `ingestion-worker` + file ingestion                            |
-| 8     | ⏳     | URL crawl + Q&A ingestion                                      |
+| 8     | ✅     | URL crawl + Q&A ingestion                                      |
 | 9     | ✅     | Rate limiting per-tenant (done in Chunk 6)                     |
 | 10    | ⏳     | Observability (Pino + Prometheus + OTel)                       |
 | 11    | ⏳     | Testing foundation (unit / integration / load / eval)          |

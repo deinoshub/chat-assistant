@@ -11,6 +11,8 @@ import { LlmModule } from './llm/llm.module.js';
 import { RetrievalClientModule } from './retrieval/retrieval-client.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
 import { ChatModule } from './chat/chat.module.js';
+import { NatsPublisherModule } from './nats/nats-publisher.module.js';
+import { KbModule } from './kb/kb.module.js';
 
 /**
  * Root application module. Order of imports:
@@ -34,8 +36,10 @@ import { ChatModule } from './chat/chat.module.js';
     RateLimitModule,
     LlmModule,
     RetrievalClientModule,
+    NatsPublisherModule,
     ConversationsModule,
     ChatModule,
+    KbModule,
     HealthModule,
     MetricsModule,
   ],

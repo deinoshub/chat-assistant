@@ -8,6 +8,8 @@
 export interface TestEnv {
   DATABASE_URL: string;
   REDIS_URL: string;
+  NATS_URL: string;
+  UPLOADS_DIR: string;
   INTERNAL_TOKEN: string;
   OPENAI_API_KEY: string;
   RETRIEVAL_SERVICE_URL: string;
@@ -26,9 +28,12 @@ export function generateTestEnv(): TestEnv {
   if (!redisUrl) {
     throw new Error('TEST_REDIS_URL must be set to run e2e tests.');
   }
+  const natsUrl = process.env.NATS_URL ?? 'nats://localhost:4222';
   return {
     DATABASE_URL: databaseUrl,
     REDIS_URL: redisUrl,
+    NATS_URL: natsUrl,
+    UPLOADS_DIR: '/tmp/test-uploads',
     INTERNAL_TOKEN: 'test-internal-token-1234567890',
     OPENAI_API_KEY: 'sk-test-not-used',
     RETRIEVAL_SERVICE_URL: 'http://localhost:3999',

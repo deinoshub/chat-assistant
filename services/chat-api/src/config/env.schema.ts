@@ -34,8 +34,14 @@ export const EnvSchema = z.object({
   // Redis (cache + rate limit)
   REDIS_URL: z.string().url().default('redis://localhost:6379'),
 
+  // NATS (publish KB ingestion events)
+  NATS_URL: z.string().default('nats://localhost:4222'),
+
   // Service URLs
   RETRIEVAL_SERVICE_URL: z.string().url().default('http://retrieval-service:3001'),
+
+  // KB file upload
+  UPLOADS_DIR: z.string().default('/uploads'),
 
   // Rate limits (per minute)
   RATE_LIMIT_FREE_PER_MIN: z.coerce.number().int().min(1).default(60),
