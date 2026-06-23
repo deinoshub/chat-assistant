@@ -43,6 +43,14 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
  *
  * Throws the last error if max attempts exhausted.
  */
+/**
+ * Simple full-jitter sleep helper used outside the full withRetry flow.
+ */
+export async function sleepWithJitter(baseMs: number): Promise<void> {
+  const delayMs = Math.floor(Math.random() * baseMs);
+  await sleep(delayMs);
+}
+
 export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions): Promise<T> {
   const { maxAttempts, baseMs, maxDelayMs = 10_000, signal, onRetry } = opts;
 

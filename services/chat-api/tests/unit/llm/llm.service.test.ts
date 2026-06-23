@@ -88,12 +88,15 @@ function runWithTenant<T>(fn: () => Promise<T>): Promise<T> {
   store.current = {
     tenantId: '11111111-1111-4111-8111-111111111111',
     tenantSlug: 'test',
+    tenantName: 'Test Tenant',
     apiKeyId: '22222222-2222-4222-8222-222222222222',
     scopes: ['chat'],
     plan: 'pro',
     llmProvider: 'openai',
     llmModel: 'gpt-4o-mini',
     embeddingModel: 'text-embedding-3-small',
+    systemPrompt: null,
+    settings: {},
   };
   return tenantContext.tenantContext.run(store, fn);
 }

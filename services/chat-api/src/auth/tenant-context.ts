@@ -19,12 +19,15 @@ import { PlanType, LlmProviderType } from '@chat-assistant/contracts';
 export interface RequestTenantContext {
   tenantId: string;
   tenantSlug: string;
+  tenantName: string;
   apiKeyId: string;
   scopes: ReadonlyArray<string>;
   plan: PlanType;
   llmProvider: LlmProviderType;
   llmModel: string;
   embeddingModel: string;
+  systemPrompt: string | null;
+  settings: Record<string, unknown>;
 }
 
 interface TenantContextStore {

@@ -18,10 +18,13 @@ interface ApiKeyRow {
 interface TenantRow {
   id: string;
   slug: string;
+  name: string;
   plan: 'free' | 'pro' | 'enterprise';
   llm_provider: 'openai' | 'anthropic' | 'google';
   llm_model: string;
   embedding_model: string;
+  system_prompt: string | null;
+  settings: Record<string, unknown>;
 }
 
 const BEARER_RE = /^Bearer\s+(ca_(?:live|test)_[A-Za-z0-9]{32,})$/;
@@ -92,7 +95,7 @@ export class ApiKeyGuard implements CanActivate {
 
     // Step 3: load tenant.
     const tenantResult = await this.db.query<TenantRow>(
-      `SELECT id, slug, plan, llm_provider, llm_model, embedding_model
+      `SELECT id, slug, name, plan, llm_provider, llm_model, embedding_model, system_prompt, settings
        FROM tenants
        WHERE id = $1
        LIMIT 1`,
@@ -112,12 +115,15 @@ export class ApiKeyGuard implements CanActivate {
     const ctx: RequestTenantContext = {
       tenantId: tenant.id,
       tenantSlug: tenant.slug,
+      tenantName: tenant.name,
       apiKeyId: apiKey.id,
       scopes: apiKey.scopes,
       plan: tenant.plan,
       llmProvider: tenant.llm_provider,
       llmModel: tenant.llm_model,
       embeddingModel: tenant.embedding_model,
+      systemPrompt: tenant.system_prompt,
+      settings: tenant.settings,
     };
     setTenantContext(ctx);
     (req as Request & { tenantContext?: RequestTenantContext }).tenantContext = ctx;

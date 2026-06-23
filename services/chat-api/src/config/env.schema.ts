@@ -31,12 +31,16 @@ export const EnvSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),
 
+  // Redis (cache + rate limit)
+  REDIS_URL: z.string().url().default('redis://localhost:6379'),
+
   // Service URLs
   RETRIEVAL_SERVICE_URL: z.string().url().default('http://retrieval-service:3001'),
 
   // Rate limits (per minute)
   RATE_LIMIT_FREE_PER_MIN: z.coerce.number().int().min(1).default(60),
   RATE_LIMIT_PRO_PER_MIN: z.coerce.number().int().min(1).default(600),
+  RATE_LIMIT_ENTERPRISE_PER_MIN: z.coerce.number().int().min(1).default(10_000),
 
   // Observability (Chunk 10)
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),

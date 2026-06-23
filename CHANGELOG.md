@@ -60,6 +60,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `retrieval-service` does NOT expose a public port — only `expose: ["3001"]` for internal Docker network.
 - chat-api already has `RETRIEVAL_SERVICE_URL=http://retrieval-service:3001` configured (Chunk 3) but does not call it until Chunk 6.
 
+### Added (Chunk 6)
+
+- `chat-api` chat flow end-to-end:
+  - `POST /v1/chat` — supports `stream: true` (SSE) and `stream: false` (JSON)
+  - `GET /v1/conversations`, `POST /v1/conversations`, `GET /v1/conversations/:id`, `DELETE /v1/conversations/:id`
+  - `src/redis/` — Redis service wrapper for cache + rate limit
+  - `src/rate-limit/` — per-minute token-bucket rate limiter by tenant plan (free/pro/enterprise)
+  - `src/retrieval/` — internal HTTP client to `retrieval-service` with retry
+  - `src/conversations/` — repository + service + controller for conversation/message persistence
+  - `src/chat/` — prompt builder (system + KB context + history), chat service, SSE controller
+- Hybrid retrieval integration:
+  - Embed query via retrieval-service → return top-K chunks with citations
+  - Retrieval failures degrade gracefully (log warning, continue without context)
+- Rate limiting:
+  - Redis-based sliding minute window keyed by `rl:{tenantId}:{windowStart}`
+  - Returns 429 with `Retry-After` semantics via `reset_at`
+- Health/readiness now checks Postgres + Redis
+- ApiKeyGuard now loads tenant `system_prompt` + `settings` into ALS context
+- Tests:
+  - `tests/unit/chat/prompt-builder.test.ts` — prompt construction, context injection, history handling
+  - `tests/unit/rate-limit/rate-limit.service.test.ts` — free/pro/enterprise limits + tenant isolation
+  - `test/conversations.e2e-spec.ts` — conversation CRUD (skipped without TEST_DATABASE_URL + TEST_REDIS_URL)
+  - `test/chat.e2e-spec.ts` — full chat flow with mock retrieval-service (skipped without OPENAI_API_KEY)
+
+### Verified
+
+- `pnpm typecheck` (chat-api + retrieval-service): success
+- `pnpm build` (chat-api + retrieval-service): success
+- `pnpm test` (chat-api): 39/39 pass
+- `pnpm test` (retrieval-service): 13/13 pass
+- `pnpm --filter @chat-assistant/contracts test`: 54/54 pass
+- `docker-compose.yml` validation: 8 services, no port conflicts
+
+### Notes
+
+- Full e2e chat flow requires Postgres + Redis + OpenAI key + retrieval-service. The e2e test spins up a mock retrieval-service, but still needs a real LLM key.
+- Chunk 6 also implemented the rate-limiter that was originally slated for Chunk 9, because the chat acceptance criteria require it.
+
 ### Added (Chunk 4)
 
 - `services/chat-api/src/llm/` — LLM module

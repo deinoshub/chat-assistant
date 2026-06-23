@@ -97,7 +97,7 @@ pnpm dev
 | 3     | ✅     | `chat-api` skeleton + auth guard + tenant resolution           |
 | 4     | ✅     | LLM module (Vercel AI SDK + multi-provider)                    |
 | 5     | ✅     | `retrieval-service` (hybrid search)                            |
-| 6     | ⏳     | Chat flow end-to-end (SSE streaming)                           |
+| 6     | ✅     | Chat flow end-to-end (SSE streaming)                           |
 | 7     | ⏳     | `ingestion-worker` + file ingestion                            |
 | 8     | ⏳     | URL crawl + Q&A ingestion                                      |
 | 9     | ⏳     | Rate limiting per-tenant                                       |

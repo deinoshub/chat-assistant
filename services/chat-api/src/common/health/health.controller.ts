@@ -1,21 +1,15 @@
 import { Controller, Get } from '@nestjs/common';
-import {
-  HealthCheck,
-  HealthCheckService,
-  HealthIndicatorResult,
-  TypeOrmHealthIndicator,
-  // Note: TypeOrmHealthIndicator is illustrative — we use raw `pg`, so we
-  // substitute a custom pg health indicator below. Kept import commented
-  // because @nestjs/terminus ships this but we're not using TypeORM.
-} from '@nestjs/terminus';
+import { HealthCheck, HealthCheckService, HealthIndicatorResult } from '@nestjs/terminus';
 import { Public } from '../../auth/public.decorator.js';
 import { DatabaseService } from '../../database/database.service.js';
+import { RedisService } from '../../redis/redis.service.js';
 
 @Controller()
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
     private readonly db: DatabaseService,
+    private readonly redis: RedisService,
   ) {}
 
   /**
@@ -31,12 +25,18 @@ export class HealthController {
   }
 
   /**
-   * Readiness — Postgres reachable. Use for orchestrator rolling updates.
+   * Readiness — Postgres + Redis reachable. Use for orchestrator rolling updates.
    */
   @Public()
   @Get('ready')
   @HealthCheck()
   readiness() {
-    return this.health.check([async () => this.db.ping()]);
+    return this.health.check([
+      async () => this.db.ping(),
+      async (): Promise<HealthIndicatorResult> => {
+        await this.redis.ping();
+        return { redis: { status: 'up' } };
+      },
+    ]);
   }
 }
