@@ -98,9 +98,9 @@ pnpm dev
 | 4     | ✅     | LLM module (Vercel AI SDK + multi-provider)                    |
 | 5     | ✅     | `retrieval-service` (hybrid search)                            |
 | 6     | ✅     | Chat flow end-to-end (SSE streaming)                           |
-| 7     | ⏳     | `ingestion-worker` + file ingestion                            |
+| 7     | ✅     | `ingestion-worker` + file ingestion                            |
 | 8     | ⏳     | URL crawl + Q&A ingestion                                      |
-| 9     | ⏳     | Rate limiting per-tenant                                       |
+| 9     | ✅     | Rate limiting per-tenant (done in Chunk 6)                     |
 | 10    | ⏳     | Observability (Pino + Prometheus + OTel)                       |
 | 11    | ⏳     | Testing foundation (unit / integration / load / eval)          |
 | 12    | ⏳     | CI/CD (GitHub Actions)                                         |

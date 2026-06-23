@@ -30,6 +30,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Sandbox environment has no Docker — `docker compose up` must be run on the target VPS. SQL and compose configs validated offline via `pg-query-emscripten` and a YAML parser.
 
+### Added (Chunk 7)
+
+- `services/ingestion-worker/` — third NestJS microservice
+  - NATS JetStream consumer for `kb.ingest.file`, `kb.ingest.url`, `kb.ingest.qa`
+  - `NatsService` — connect + stream/consumer setup + publish events
+  - `EmbeddingsService` — OpenAI embedding via @ai-sdk/openai, batched (100/batch) with Redis cache
+  - `Chunker` — paragraph/sentence/word-aware text splitter with character overlap
+  - `FileParser` — PDF (pdf-parse), DOCX (mammoth), TXT
+  - `UrlParser` — fetch + cheerio HTML extraction (prefers <main>/<article>, strips noise)
+  - `IngestionService` — full pipeline: parse → chunk → embed → persist → emit ready
+  - `IngestionController` — NATS consumer + dispatcher with ack/nak
+  - Streams: `KB_INGEST` (workqueue retention, 7d), `KB_EVENTS` (limits retention)
+  - HTTP endpoints: `/health`, `/ready` (Postgres + Redis), `/metrics` (Prometheus)
+  - Dockerfile + .dockerignore + uploads volume mount
+  - Tests: 18 unit tests covering chunker, url-parser, ingestion service
+- `docker-compose.yml` — added `ingestion-worker` (9 services total), shared `uploads_data` volume
+- `.env.example` — added ingestion-worker + NATS env vars
+
+### Verified
+
+- `pnpm typecheck` (ingestion-worker): success
+- `pnpm build` (ingestion-worker): success
+- `pnpm test` (ingestion-worker): 18/18 pass
+- `pnpm test` (chat-api): 39/39 pass
+- `pnpm test` (retrieval-service): 13/13 pass
+- `pnpm test` (contracts): 54/54 pass
+- `docker-compose.yml` validation: 9 services, no port conflicts
+
+### Notes
+
+- The ingestion-worker does NOT expose a public port — only `expose: ["3002"]` for internal Docker network.
+- It depends on Postgres (chunks persistence), Redis (embedding cache), and NATS (event subscription).
+- Each ingestion attempt goes through `markProcessing → parse → chunk → embed → persist → emit ready`. Failure increments attempts, sets `last_error`, and JetStream re-delivers up to `INGESTION_MAX_ATTEMPTS`.
+
 ### Added (Chunk 5)
 
 - `services/retrieval-service/` — second NestJS microservice

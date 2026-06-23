@@ -169,6 +169,42 @@ services:
         condition: service_healthy
 
   # ---------------------------------------------------------------------------
+  # ingestion-worker (Chunk 7+)
+  # Internal-only NATS consumer — no public port, only /metrics + /health for k8s probes.
+  # ---------------------------------------------------------------------------
+  ingestion-worker:
+    build:
+      context: .
+      dockerfile: services/ingestion-worker/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HTTP_PORT: 3002
+      DATABASE_URL: postgres://${POSTGRES_USER:-chat_assistant}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-chat_assistant}?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-1536}
+      INGESTION_MAX_ATTEMPTS: ${INGESTION_MAX_ATTEMPTS:-3}
+      INGESTION_RETRY_BASE_MS: ${INGESTION_RETRY_BASE_MS:-2000}
+      CHUNK_SIZE_CHARS: ${CHUNK_SIZE_CHARS:-1500}
+      CHUNK_OVERLAP_CHARS: ${CHUNK_OVERLAP_CHARS:-200}
+      UPLOADS_DIR: /uploads
+    expose:
+      - '3002'
+    volumes:
+      - uploads_data:/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
   # Prometheus (placeholder — services expose /metrics in Chunk 10)
   # ---------------------------------------------------------------------------
   prometheus:
@@ -192,3 +228,4 @@ volumes:
   caddy_data:
   caddy_config:
   prom_data:
+  uploads_data:
