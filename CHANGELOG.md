@@ -30,6 +30,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Sandbox environment has no Docker — `docker compose up` must be run on the target VPS. SQL and compose configs validated offline via `pg-query-emscripten` and a YAML parser.
 
+### Added (Chunk 12 — CI/CD)
+
+- `.github/workflows/ci.yml` — runs on every PR + push to main:
+  - Job 1: `test-unit` — typecheck + unit tests (no Docker)
+  - Job 2: `test-e2e` — Testcontainers-backed e2e for chat-api (needs Docker runner)
+  - Job 3: `docker-build` — verifies all three Dockerfiles build cleanly with cache
+  - Concurrency: cancels superseded runs on the same ref
+  - Caching: pnpm store + Docker layers via GHA cache
+- `.github/workflows/release.yml` — triggered on `v*.*.*` tag push:
+  - Multi-arch build (linux/amd64, linux/arm64) via Buildx
+  - Pushes to `ghcr.io/{owner}/chat-assistant-{chat-api,retrieval-service,ingestion-worker}`
+  - Tags with version + sha
+  - Adds `latest` tag for non-prerelease versions
+  - Generates SBOM and provenance attestation
+- `.github/dependabot.yml` — weekly auto-PRs for `npm` (grouped patch/minor) and `github-actions`
+- `.github/CODEOWNERS` — auto-assigns reviewers per directory (security-sensitive paths go to security team)
+- `.github/pull_request_template.md` — PR checklist (typecheck / tests / CHANGELOG / no secrets / migrations)
+
+### Verified
+
+- All packages still build + test green (test-utils 3/3, contracts 54/54, chat-api 48/48, retrieval 13/13, ingestion 18/18 = 136 total)
+- docker-compose.yml validation passes (9 services)
+
+### Notes
+
+- CI uses ubuntu-latest. Testcontainers spins up Postgres + Redis + NATS via Docker.
+- Release workflow publishes to GHCR by default. For Docker Hub or another registry, swap `docker/login-action` and the registry prefix.
+- Dependabot groups patch/minor updates to reduce PR noise. Major bumps are intentionally ignored (manual review).
+- The PR template enforces a checklist; teams can adjust to their workflow.
+
+### Added (Chunk 11 — Testing foundation)
+
+- `packages/test-utils/` — shared test helpers:
+  - `env.ts` — `fromEnv()` builds TestEnv from explicit env vars
+  - `containers.ts` — Testcontainers lifecycle (Postgres + Redis + NATS)
+  - `index.ts` — barrel
+  - 3 unit tests for env helpers
+- `services/chat-api/test/helpers/testcontainers.ts` — Testcontainers fallback for e2e
+- `services/chat-api/test/auth.e2e-spec.ts` — refactored to use the shared helper (skipped unless env or Testcontainers is enabled)
+- `load-tests/chat.js` — k6 script for chat endpoint (ramp 0->50 RPS)
+- `load-tests/retrieve.js` — k6 script for retrieval endpoint (ramp 0->200 RPS)
+- `evals/rag-eval.json` — 5 ground-truth Q&A entries
+- `evals/run-rag-eval.ts` — Node script that computes hit-rate @5 and mean keyword coverage; fails if < 60% / < 50%
+- `evals/README.md` — usage docs
+- `docs/runbooks/testing.md` — how to run unit / e2e / load / eval tests
+
+### Verified
+
+- test-utils typecheck + build + 3/3 tests pass
+- All other packages still green (chat-api 48/48, retrieval 13/13, ingestion 18/18, contracts 54/54)
+- Total: 136 tests pass
+
+### Notes
+
+- E2E tests now auto-skip without env (when neither TEST_DATABASE_URL nor CI/USE_TESTCONTAINERS is set), preserving `pnpm test` for green CI.
+- Testcontainers is opt-in via `USE_TESTCONTAINERS=true` (or `CI=true`). In CI, set this to spin up Docker automatically.
+- The eval set is intentionally small (5 entries). Expand as the KB grows.
+- k6 scripts target a deployed environment. The chat test uses a public API key; the retrieve test uses INTERNAL_TOKEN + tenant_id from DB.
+
 ### Added (Chunk 10 — Observability)
 
 Added Prometheus metrics + OpenTelemetry tracing across all three services.

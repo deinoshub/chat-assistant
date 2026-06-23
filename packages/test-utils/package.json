@@ -1,0 +1,40 @@
+{
+  "name": "@chat-assistant/test-utils",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared test utilities — Testcontainers lifecycle, env generation, mock factories",
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./containers": {
+      "types": "./dist/containers.d.ts",
+      "default": "./dist/containers.js"
+    },
+    "./env": {
+      "types": "./dist/env.d.ts",
+      "default": "./dist/env.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "jest --config jest.config.js",
+    "lint": "echo 'lint: test-utils (ESLint config in Chunk 11)'"
+  },
+  "dependencies": {
+    "testcontainers": "^10.16.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.13",
+    "@types/node": "^20.16.5",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.4"
+  }
+}

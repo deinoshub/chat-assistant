@@ -102,8 +102,8 @@ pnpm dev
 | 8     | ✅     | URL crawl + Q&A ingestion                                      |
 | 9     | ✅     | Rate limiting per-tenant (done in Chunk 6)                     |
 | 10    | ✅     | Observability (Pino + Prometheus + OTel)                       |
-| 11    | ⏳     | Testing foundation (unit / integration / load / eval)          |
-| 12    | ⏳     | CI/CD (GitHub Actions)                                         |
+| 11    | ✅     | Testing foundation (unit / integration / load / eval)          |
+| 12    | ✅     | CI/CD (GitHub Actions)                                         |
 | 13    | ⏳     | Deployment runbook + backup                                    |
 
 ## Out of scope (future sub-projects)

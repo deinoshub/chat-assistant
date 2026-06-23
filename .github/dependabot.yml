@@ -1,0 +1,48 @@
+# Dependabot — weekly auto-PRs for npm/pnpm and GitHub Actions.
+#
+# - pnpm ecosystem: groups minor/patch updates per workspace to reduce PR spam.
+# - github-actions: keeps action versions current.
+
+version: 2
+updates:
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '04:00'
+      timezone: 'UTC'
+    open-pull-requests-limit: 10
+    groups:
+      patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'patch'
+      minor:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+    ignore:
+      # Major version bumps need manual review.
+      - dependency-name: '*'
+        update-types:
+          - 'major'
+    commit-message:
+      prefix: 'chore(deps)'
+    labels:
+      - 'dependencies'
+
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '04:00'
+      timezone: 'UTC'
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: 'chore(ci)'
+    labels:
+      - 'dependencies'

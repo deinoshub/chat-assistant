@@ -1,0 +1,12 @@
+# CODEOWNERS — auto-assigns reviewers on PRs.
+# Adjust to your team's GitHub handles.
+
+*                       @chat-assistant/maintainers
+
+# Spec changes require architect review.
+/docs/superpowers/       @chat-assistant/architects
+/migrations/             @chat-assistant/db-admins
+
+# Security-sensitive code.
+/services/*/src/auth/    @chat-assistant/security
+/services/*/src/common/filter/  @chat-assistant/security

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "pricing-pro-plan-1",
+    "query": "How much does the Pro plan cost per month?",
+    "expected_keywords": ["pro", "10", "month", "$"],
+    "expected_document_titles": ["Pricing"]
+  },
+  {
+    "id": "support-hours-1",
+    "query": "What are your business hours?",
+    "expected_keywords": ["hours", "monday", "friday", "support"],
+    "expected_document_titles": ["Support"]
+  },
+  {
+    "id": "refund-policy-1",
+    "query": "What is your refund policy?",
+    "expected_keywords": ["refund", "30", "days"],
+    "expected_document_titles": ["Refund Policy"]
+  },
+  {
+    "id": "api-rate-limit-1",
+    "query": "What is the API rate limit for free accounts?",
+    "expected_keywords": ["rate", "limit", "free", "60"],
+    "expected_document_titles": ["API Documentation"]
+  },
+  {
+    "id": "onboarding-1",
+    "query": "How do I onboard my team?",
+    "expected_keywords": ["onboard", "team", "invite"],
+    "expected_document_titles": ["Onboarding"]
+  }
+]
